@@ -150,10 +150,18 @@ async function findCustomer(input: { customerCode?: string; phone?: string }) {
   return asCustomer(snap.docs[0].id, snap.docs[0].data());
 }
 
+function cleanFcmToken(value?: string) {
+  const token = (value || "").trim();
+  if (token.length < 20 || token.length > 4096) return "";
+  if (!/^[\w:._-]+$/.test(token)) return "";
+  return token;
+}
+
 export async function registerCustomer(input: {
   name: string;
   phone: string;
   dateOfBirth?: string;
+  fcmToken?: string;
   authUid?: string | null;
 }) {
   const name = input.name.trim().replace(/\s+/g, " ");
@@ -162,6 +170,7 @@ export async function registerCustomer(input: {
   if (!/^[6-9]\d{9}$/.test(phone)) throw new LoyaltyError(400, "Invalid registration details.");
   const dob = input.dateOfBirth === undefined ? null : parseDateOfBirth(input.dateOfBirth);
   if (dob && !dob.ok) throw new LoyaltyError(400, dob.error);
+  const fcmToken = cleanFcmToken(input.fcmToken);
 
   const campaign = await ensureCampaign();
   const counterRef = adminDb.collection("counters").doc("customerSequence");
@@ -194,6 +203,7 @@ export async function registerCustomer(input: {
       membershipQrId: code,
       loginPin,
       ...(dob?.ok ? { dateOfBirth: dob.date } : {}),
+      ...(fcmToken ? { fcmToken } : {}),
       activeCycleId: cycle.id,
       source: "qr",
       status: "active",

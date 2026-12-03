@@ -15,6 +15,7 @@ export async function POST(request: Request) {
       name: String(name || ""),
       phone: String(phone || ""),
       dateOfBirth: String(dateOfBirth || ""),
+      fcmToken: String(body.fcmToken || ""),
     });
     return NextResponse.json({ success: true, ...created });
   } catch (error) {

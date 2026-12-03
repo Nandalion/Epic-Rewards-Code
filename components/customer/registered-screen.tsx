@@ -230,11 +230,10 @@ export function RegisteredScreen({
           onClick={onLeave}
           className="w-full rounded-full border-2 border-brand bg-white px-5 py-3.5 text-center text-sm font-semibold text-brand transition hover:bg-white active:scale-[0.98]"
         >
-          Leave this card
+          LogOut
         </button>
         <p className="text-center text-xs text-muted">
-          On a phone, pull down from the top of this page. On a computer, press Refresh chicken stamps.
-          Leave this card before handing the phone to someone else.
+          that's all. Thank you for visiting  EPIC Snacks Kolathur.
         </p>
       </div>
     </main>

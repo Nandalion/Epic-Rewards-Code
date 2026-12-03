@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { parseDateOfBirth } from "@/lib/date-of-birth";
+import { requestNotificationToken } from "@/lib/notification-token";
 import { firebaseConfigured } from "@/lib/firebase";
 import { RegisteredScreen, type Progress } from "@/components/customer/registered-screen";
 import { SignupScreen } from "@/components/customer/signup-screen";
@@ -191,6 +192,7 @@ I joined EPIC Snacks Rewards!`;
     setBusy(true);
 
     try {
+      const fcmToken = await requestNotificationToken();
       const response = await fetch("/api/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -198,6 +200,7 @@ I joined EPIC Snacks Rewards!`;
           name: cleanName,
           phone: cleanPhone,
           dateOfBirth: dob.date,
+          fcmToken,
           consent: true,
         }),
       });

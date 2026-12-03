@@ -198,6 +198,7 @@ function SignupForm({
           className="mt-1 accent-brand"
         />
         I agree to join EPIC Snacks fried chicken rewards and receive reward messages on WhatsApp.
+        This phone will also ask permission for notifications. No SMS is sent.
       </label>
 
       {error && (
