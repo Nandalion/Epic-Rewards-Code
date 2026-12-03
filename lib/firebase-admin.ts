@@ -9,7 +9,7 @@ if (!serviceAccountJson) {
 
 const serviceAccount = JSON.parse(serviceAccountJson);
 
-const adminApp =
+export const adminApp =
   getApps()[0] ??
   initializeApp({
     credential: cert(serviceAccount),

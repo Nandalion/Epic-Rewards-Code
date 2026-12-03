@@ -14,7 +14,7 @@ export async function staffFetch(path: string, init?: RequestInit) {
   });
   const body = await response.json().catch(() => null);
   if (!response.ok || body?.success === false) {
-    throw new Error(body?.error || "Request failed.");
+    throw new Error(body?.error || `Request failed (${response.status}).`);
   }
   return body;
 }

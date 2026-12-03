@@ -8,7 +8,7 @@ export async function GET(request: Request) {
     await requireStaff(request);
     const search = new URL(request.url).searchParams.get("search") || "";
     const result = await adminOverview(search);
-    return NextResponse.json({ success: true, ...result });
+    return NextResponse.json({ success: true, ...JSON.parse(JSON.stringify(result)) });
   } catch (error) {
     return apiError(error);
   }
