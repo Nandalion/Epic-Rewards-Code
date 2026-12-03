@@ -32,9 +32,8 @@ export default function AdminPage() {
   const [search, setSearch] = useState("");
   const [campaign, setCampaign] = useState<CampaignForm | null>(null);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
-  const [lookupBusy, setLookupBusy] = useState(false);
   const [rewardText, setRewardText] = useState(
-    "Congratulations! You have completed 10 qualifying purchases at EPIC Snacks. Enjoy your FREE reward!"
+    "Congratulations! You have completed 5 qualifying purchases at EPIC Snacks. Enjoy your FREE reward!"
   );
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -135,7 +134,6 @@ export default function AdminPage() {
     setNotice("");
 
     try {
-      setLookupBusy(true);
       const result = await staffFetch(`/api/loyalty/lookup?${params}`);
       setSelected({
         id: result.customer.customerCode,
@@ -149,7 +147,6 @@ export default function AdminPage() {
       setPurchaseVerified(false);
       setBillNumber("");
       setBillAmount("");
-      setLookupBusy(false);
     } catch (error) {
       console.error("Customer lookup error:", error);
       setScanError(error instanceof Error ? error.message : "Could not find this customer.");
@@ -184,8 +181,9 @@ export default function AdminPage() {
       setBillAmount("");
       await loadCustomers();
     } catch (error) {
-      console.error("Record purchase error:", error);
-      setScanError(error instanceof Error ? error.message : "Could not record this purchase.");
+      const message = error instanceof Error ? error.message : "Could not record this purchase.";
+      setScanError(message);
+      window.alert(message);
     } finally {
       setBusy(false);
     }
@@ -387,19 +385,12 @@ export default function AdminPage() {
               <Mini label="2 visits" value={analytics.visitBuckets["2"]} />
               <Mini label="3 visits" value={analytics.visitBuckets["3"]} />
               <Mini label="4 visits" value={analytics.visitBuckets["4"]} />
-              <Mini label="5 visits" value={analytics.visitBuckets["5"]} />
-              <Mini label="6 visits" value={analytics.visitBuckets["6"]} />
-              <Mini label="7 visits" value={analytics.visitBuckets["7"]} />
-              <Mini label="8 visits" value={analytics.visitBuckets["8"]} />
-              <Mini label="9 visits" value={analytics.visitBuckets["9"]} />
-              <Mini label="10 visits" value={analytics.visitBuckets["10"]} />
               <Mini label="Completed cycles" value={analytics.completedCycles} />
               <Mini label="Rewards ready" value={analytics.rewardsAvailable} />
               <Mini label="Qualifying visits" value={analytics.qualifyingVisits} />
             </section>
           )}
           <AdminDashboard
-            lookupBusy={lookupBusy}
             customers={customers}
             scannerOn={scannerOn}
             scanError={scanError}

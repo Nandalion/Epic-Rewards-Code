@@ -3,7 +3,13 @@
 import { useState, type FormEvent } from "react";
 
 type ReturnVisitLoginProps = {
-  onRecognized: (customer: { customerCode: string; phone: string; name: string; loginPin: string }) => void;
+  onRecognized: (customer: {
+    customerCode: string;
+    phone: string;
+    name: string;
+    loginPin: string;
+    dateOfBirth?: string;
+  }) => void;
 };
 
 export function ReturnVisitLogin({ onRecognized }: ReturnVisitLoginProps) {
@@ -22,15 +28,16 @@ export function ReturnVisitLogin({ onRecognized }: ReturnVisitLoginProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone, pin }),
       });
-      const result = await response.json();
-      if (!response.ok || !result.success) {
-        throw new Error(result.error || "Could not open your loyalty card.");
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || "Could not open your loyalty card.");
       }
       onRecognized({
         customerCode: result.customerCode,
         phone: result.phone,
         name: result.name,
         loginPin: result.loginPin,
+        dateOfBirth: result.dateOfBirth || "",
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not open your loyalty card.");

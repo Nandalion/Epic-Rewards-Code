@@ -7,7 +7,7 @@ export const TOKEN_TTL_MS = 15 * 60 * 1000;
 export const DEFAULT_CAMPAIGN: Campaign = {
   id: CAMPAIGN_ID,
   name: "EPIC Snacks Rewards Club",
-  requiredVisits: 10,
+  requiredVisits: 5,
   minimumBillAmount: 200,
   rewardType: "free_item",
   rewardName: "Free Chicken Snack",
@@ -42,6 +42,7 @@ export type CustomerRecord = {
   id: string;
   name: string;
   phone: string;
+  dateOfBirth?: string;
   authUid?: string | null;
   customerCode: string;
   membershipQrId: string;
@@ -400,7 +401,7 @@ export function planCampaignUpdate(current: Campaign, patch: Partial<Campaign>):
 export type Analytics = {
   registeredCustomers: number;
   activeParticipants: number;
-  visitBuckets: Record<"1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10", number>;
+  visitBuckets: Record<"1" | "2" | "3" | "4", number>;
   completedCycles: number;
   rewardsAvailable: number;
   rewardsRedeemed: number;
@@ -415,9 +416,9 @@ export function summarizeLoyalty(input: {
   rewardsRedeemed: number;
   qualifyingVisits: number;
 }): Analytics {
-  const visitBuckets = { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0 };
+  const visitBuckets = { "1": 0, "2": 0, "3": 0, "4": 0 };
   for (const cycle of input.activeCycles) {
-    const key = String(cycle.visitCount) as "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" ;
+    const key = String(cycle.visitCount) as "1" | "2" | "3" | "4";
     if (key in visitBuckets) visitBuckets[key] += 1;
   }
   return {

@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "crypto";
 import { FieldValue, type DocumentData } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase-admin";
+import { parseDateOfBirth } from "@/lib/date-of-birth";
 import {
   CAMPAIGN_ID,
   DEFAULT_CAMPAIGN,
@@ -55,6 +56,7 @@ function asCustomer(id: string, data: DocumentData): CustomerRecord {
     id,
     name: text(data.name),
     phone: normalizePhone(text(data.phone || data.mobile)),
+    dateOfBirth: text(data.dateOfBirth),
     authUid: text(data.authUid) || null,
     customerCode: code,
     membershipQrId: code,
@@ -148,11 +150,18 @@ async function findCustomer(input: { customerCode?: string; phone?: string }) {
   return asCustomer(snap.docs[0].id, snap.docs[0].data());
 }
 
-export async function registerCustomer(input: { name: string; phone: string; authUid?: string | null }) {
+export async function registerCustomer(input: {
+  name: string;
+  phone: string;
+  dateOfBirth?: string;
+  authUid?: string | null;
+}) {
   const name = input.name.trim().replace(/\s+/g, " ");
   const phone = normalizePhone(input.phone);
   if (name.length < 2 || name.length > 60) throw new LoyaltyError(400, "Invalid name.");
   if (!/^[6-9]\d{9}$/.test(phone)) throw new LoyaltyError(400, "Invalid registration details.");
+  const dob = input.dateOfBirth === undefined ? null : parseDateOfBirth(input.dateOfBirth);
+  if (dob && !dob.ok) throw new LoyaltyError(400, dob.error);
 
   const campaign = await ensureCampaign();
   const counterRef = adminDb.collection("counters").doc("customerSequence");
@@ -184,6 +193,7 @@ export async function registerCustomer(input: { name: string; phone: string; aut
       customerCode: code,
       membershipQrId: code,
       loginPin,
+      ...(dob?.ok ? { dateOfBirth: dob.date } : {}),
       activeCycleId: cycle.id,
       source: "qr",
       status: "active",
@@ -202,7 +212,13 @@ export async function registerCustomer(input: { name: string; phone: string; aut
   });
 
   if (!customerCode) throw new LoyaltyError(409, "This mobile number is already registered.");
-  return { customerId: customerRef.id, customerCode: customerCode.code, phone, loginPin: customerCode.loginPin };
+  return {
+    customerId: customerRef.id,
+    customerCode: customerCode.code,
+    phone,
+    loginPin: customerCode.loginPin,
+    dateOfBirth: dob?.ok ? dob.date : "",
+  };
 }
 
 export async function loginWithPin(phoneInput: string, pinInput: string) {
@@ -221,7 +237,13 @@ export async function loginWithPin(phoneInput: string, pinInput: string) {
     throw new LoyaltyError(401, "That PIN does not match. Ask EPIC Snacks staff for your login PIN.");
   }
 
-  return { customerCode: customer.customerCode, phone: customer.phone, name: customer.name, loginPin: saved };
+  return {
+    customerCode: customer.customerCode,
+    phone: customer.phone,
+    name: customer.name,
+    loginPin: saved,
+    dateOfBirth: customer.dateOfBirth || "",
+  };
 }
 
 export async function shareLoginPin(customerCode: string) {
@@ -381,17 +403,18 @@ export async function creditVisit(input: {
 }
 
 export async function issueRewardToken(input: { customerCode: string; phone: string; authUid?: string | null }) {
-  const customer = await findCustomer(input);
+  const phone = normalizePhone(input.phone);
+  const customerCode = input.customerCode.trim();
+  if (!customerCode || !/^[6-9]\d{9}$/.test(phone)) {
+    throw new LoyaltyError(400, "Enter the customer ID and the mobile number on this membership.");
+  }
+  const customer = await findCustomer({ customerCode, phone });
   if (customer.authUid && customer.authUid !== input.authUid) {
     throw new LoyaltyError(403, "Sign in with the mobile number on this membership.");
   }
-  const rewardSnap = await adminDb
-    .collection("loyaltyRewards")
-    .where("customerId", "==", customer.id)
-    .where("status", "==", "available")
-    .limit(1)
-    .get();
-  const reward = rewardSnap.empty ? null : asReward(rewardSnap.docs[0].id, rewardSnap.docs[0].data());
+  const rewardSnap = await adminDb.collection("loyaltyRewards").where("customerId", "==", customer.id).get();
+  const rewardDoc = rewardSnap.docs.find((doc) => doc.data().status === "available");
+  const reward = rewardDoc ? asReward(rewardDoc.id, rewardDoc.data()) : null;
   const token = createRedemptionToken();
   const planned = planIssueToken({ now: new Date(), reward, token });
   if (!planned.ok || !reward) throw new LoyaltyError(400, planned.ok ? "There is no reward available to redeem." : planned.error);
@@ -424,13 +447,15 @@ export async function redeemReward(input: { token: string; staffUid: string; now
   const campaign = await ensureCampaign();
   const nextCycleRef = adminDb.collection("loyaltyCycles").doc();
 
-  return adminDb.runTransaction(async (tx) => {
+  const result = await adminDb.runTransaction(async (tx) => {
     const freshRewardSnap = await tx.get(rewardDoc.ref);
-    if (!freshRewardSnap.exists) throw new LoyaltyError(400, "This redemption QR is not valid.");
+    if (!freshRewardSnap.exists) return { error: "This redemption QR is not valid.", status: 400 as const };
     const reward = asReward(freshRewardSnap.id, freshRewardSnap.data() || {});
     const customerSnap = await tx.get(adminDb.collection("customers").doc(reward.customerId));
     const cycleSnap = await tx.get(adminDb.collection("loyaltyCycles").doc(reward.cycleId));
-    if (!customerSnap.exists || !cycleSnap.exists) throw new LoyaltyError(404, "Reward records are incomplete.");
+    if (!customerSnap.exists || !cycleSnap.exists) {
+      return { error: "Reward records are incomplete.", status: 404 as const };
+    }
     const customer = asCustomer(customerSnap.id, customerSnap.data() || {});
     const cycle = asCycle(cycleSnap.id, cycleSnap.data() || {});
     const planned = planRedeem({
@@ -443,7 +468,7 @@ export async function redeemReward(input: { token: string; staffUid: string; now
       staffUid: input.staffUid,
       nextCycleId: nextCycleRef.id,
     });
-    if (!planned.ok) throw new LoyaltyError(400, planned.error);
+    if (!planned.ok) return { error: planned.error, status: 400 as const };
 
     tx.set(freshRewardSnap.ref, {
       status: "redeemed",
@@ -466,15 +491,25 @@ export async function redeemReward(input: { token: string; staffUid: string; now
     }, { merge: true });
 
     return {
+      error: "",
+      status: 200 as const,
       customerCode: customer.customerCode,
       rewardName: reward.rewardName,
       nextCycleNumber: planned.nextCycle.cycleNumber,
     };
   });
+
+  if (result.error) throw new LoyaltyError(result.status, result.error);
+  return result;
 }
 
 export async function customerProgress(input: { customerCode: string; phone: string }) {
-  const customer = await findCustomer(input);
+  const phone = normalizePhone(input.phone);
+  const customerCode = input.customerCode.trim();
+  if (!customerCode || !/^[6-9]\d{9}$/.test(phone)) {
+    throw new LoyaltyError(400, "Enter the customer ID and the mobile number on this membership.");
+  }
+  const customer = await findCustomer({ customerCode, phone });
   const [cyclesSnap, visitsSnap, rewardsSnap] = await Promise.all([
     adminDb.collection("loyaltyCycles").where("customerId", "==", customer.id).get(),
     adminDb.collection("loyaltyVisits").where("customerId", "==", customer.id).get(),
@@ -491,6 +526,7 @@ export async function customerProgress(input: { customerCode: string; phone: str
     customerCode: customer.customerCode,
     name: customer.name,
     phone: customer.phone,
+    dateOfBirth: customer.dateOfBirth || "",
     visitCount: active?.visitCount ?? customer.visitCount,
     requiredVisits: active?.requiredVisits ?? DEFAULT_CAMPAIGN.requiredVisits,
     minimumBillAmount: active?.minimumBillAmount ?? DEFAULT_CAMPAIGN.minimumBillAmount,
@@ -520,9 +556,26 @@ export async function adminOverview(search: string) {
     adminDb.collection("loyaltyRewards").get(),
     adminDb.collection("loyaltyVisits").get(),
   ]);
+  const cyclesById = new Map(cyclesSnap.docs.map((doc) => [doc.id, doc.data()]));
+  const activeCycleByCustomer = new Map<string, DocumentData>();
+  for (const doc of cyclesSnap.docs) {
+    const cycle = doc.data();
+    if (cycle.status === "active") activeCycleByCustomer.set(text(cycle.customerId), cycle);
+  }
   const needle = search.trim().toLowerCase();
   const customers = customersSnap.docs
-    .map((doc) => ({ id: doc.id, ...(doc.data() as DocumentData) }) as DocumentData & { id: string })
+    .map((doc) => {
+      const data = doc.data();
+      const cycle =
+        (data.activeCycleId ? cyclesById.get(text(data.activeCycleId)) : undefined) ||
+        activeCycleByCustomer.get(doc.id);
+      return {
+        id: doc.id,
+        ...data,
+        visitCount: Number(cycle?.visitCount ?? data.visitCount) || 0,
+        requiredVisits: Number(cycle?.requiredVisits) || campaign.requiredVisits,
+      } as DocumentData & { id: string };
+    })
     .filter((customer) => {
       if (!needle) return true;
       const name = text(customer.name).toLowerCase();

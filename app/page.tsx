@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { parseDateOfBirth } from "@/lib/date-of-birth";
 import { firebaseConfigured } from "@/lib/firebase";
 import { RegisteredScreen, type Progress } from "@/components/customer/registered-screen";
 import { SignupScreen } from "@/components/customer/signup-screen";
@@ -14,6 +15,7 @@ const cardStorageKey = "epic-customer-card";
 export default function Home() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
   const [consent, setConsent] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -54,20 +56,21 @@ export default function Home() {
       setProgress({
         customerCode: result.customerCode,
         visitCount: Math.max(0, Number(result.visitCount) || 0),
-        requiredVisits: Number(result.requiredVisits) || 10,
+        requiredVisits: Number(result.requiredVisits) || 5,
         minimumBillAmount: Number(result.minimumBillAmount) || 200,
         rewardStatus: result.rewardStatus || "locked",
         rewardName: result.rewardName,
         rewardAvailable: Boolean(result.rewardAvailable),
         cycleNumber: Number(result.cycleNumber) || 1,
         rewardsSent: Number(result.rewardsSent) || 0,
+        dateOfBirth: String(result.dateOfBirth || ""),
         visits: Array.isArray(result.visits) ? result.visits : [],
         rewards: Array.isArray(result.rewards) ? result.rewards : [],
       });
       setProgressError("");
     } catch (err) {
-      console.error("Loyalty progress error:", err);
-      setProgressError("Pull down to try again.");
+      setProgress(null);
+      setProgressError(err instanceof Error ? err.message : "Pull down to try again.");
     } finally {
       refreshingRef.current = false;
       setRefreshing(false);
@@ -95,8 +98,25 @@ export default function Home() {
       console.error("Could not restore loyalty card:", err);
     }
     setCardReady(true);
-    refreshProgress();
   }, []);
+
+  useEffect(() => {
+    if (!cardReady || !customerCode || !registeredPhone) return;
+    void refreshProgress();
+  }, [cardReady, customerCode, registeredPhone, refreshProgress]);
+
+  function leaveCard() {
+    sessionStorage.removeItem(cardStorageKey);
+    setCustomerCode("");
+    setRegisteredPhone("");
+    setWelcomeUrl("");
+    setLoginPin("");
+    setDateOfBirth("");
+    setProgress(null);
+    setProgressError("");
+    setRewardQr("");
+    setRewardQrNote("");
+  }
 
   function openCard(code: string, cardPhone: string, cardName: string, pin = "") {
     const nextCode = code.toUpperCase();
@@ -125,8 +145,8 @@ I joined EPIC Snacks Rewards!`;
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ customerCode, phone: registeredPhone }),
       });
-      const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.error || "Could not open the reward QR.");
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.success) throw new Error(result?.error || "Could not open the reward QR.");
       setRewardQr(result.qrValue);
       setRewardQrNote(`Show this to staff before ${new Date(result.expiresAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}.`);
     } catch (err) {
@@ -157,6 +177,12 @@ I joined EPIC Snacks Rewards!`;
       return;
     }
 
+    const dob = parseDateOfBirth(dateOfBirth);
+    if (!dob.ok) {
+      setError(dob.error);
+      return;
+    }
+
     if (!firebaseConfigured) {
       setError("Registration is not available yet. Please ask the shop staff.");
       return;
@@ -171,14 +197,15 @@ I joined EPIC Snacks Rewards!`;
         body: JSON.stringify({
           name: cleanName,
           phone: cleanPhone,
+          dateOfBirth: dob.date,
           consent: true,
         }),
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => null);
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.error || "Registration failed.");
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || "Registration failed. Please try again.");
       }
 
       if (!result.customerId || !result.customerCode) {
@@ -216,7 +243,9 @@ I joined EPIC Snacks Rewards!`;
         rewardQrNote={rewardQrNote}
         onRefresh={refreshProgress}
         loginPin={loginPin}
+        dateOfBirth={progress?.dateOfBirth || dateOfBirth}
         onShowReward={() => void showRewardQr()}
+        onLeave={leaveCard}
       />
     );
   }
@@ -225,14 +254,19 @@ I joined EPIC Snacks Rewards!`;
     <SignupScreen
       name={name}
       phone={phone}
+      dateOfBirth={dateOfBirth}
       consent={consent}
       busy={busy}
       error={error}
       onNameChange={setName}
       onPhoneChange={setPhone}
+      onDateOfBirthChange={setDateOfBirth}
       onConsentChange={setConsent}
       onSubmit={handleSubmit}
-      onRecognized={(customer) => openCard(customer.customerCode, customer.phone, customer.name, customer.loginPin)}
+      onRecognized={(customer) => {
+        if (customer.dateOfBirth) setDateOfBirth(customer.dateOfBirth);
+        openCard(customer.customerCode, customer.phone, customer.name, customer.loginPin);
+      }}
     />
   );
 }

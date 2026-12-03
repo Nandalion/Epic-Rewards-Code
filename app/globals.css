@@ -13,6 +13,7 @@
 
 :root { color-scheme: light; }
 * { box-sizing: border-box; }
+html, body { overscroll-behavior-y: none; }
 body { margin: 0; background: #fff8f0; color: #191919; font-family: "Segoe UI", system-ui, sans-serif; }
 button, input { font: inherit; }
 ::selection { background: #ffe500; color: #191919; }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { formatDateOfBirth, parseDateOfBirth } from "../lib/date-of-birth.ts";
 import { firstCyclePrompt } from "../lib/first-cycle-prompt.ts";
 import {
   DEFAULT_CAMPAIGN,
@@ -109,10 +110,10 @@ test("the same calendar day and the same bill cannot count twice", () => {
   assert.equal(sameBill.ok, false);
 });
 
-test("ten different days unlock one reward and a eleventh visit is blocked", () => {
+test("five different days unlock one reward and a sixth visit is blocked", () => {
   let cycle = newCycle({ id: "cycle-1", customerId: customer.id, campaign: DEFAULT_CAMPAIGN, cycleNumber: 1 });
   let reward: RewardRecord | null = null;
-  for (let day = 1; day <= 10; day += 1) {
+  for (let day = 1; day <= 5; day += 1) {
     const result = credit({
       cycle,
       amount: 250,
@@ -124,14 +125,14 @@ test("ten different days unlock one reward and a eleventh visit is blocked", () 
     cycle = result.cycle;
     reward = result.reward;
   }
-  assert.equal(cycle.visitCount, 10);
+  assert.equal(cycle.visitCount, 5);
   assert.equal(cycle.status, "completed");
   assert.equal(reward?.status, "available");
   assert.equal(reward?.rewardName, "Free Chicken Snack");
   const extra = credit({
     cycle,
     amount: 250,
-    bill: "DAY-11",
+    bill: "DAY-6",
     now: new Date("2026-11-06T05:00:00.000Z"),
     openReward: reward,
   });
@@ -140,7 +141,7 @@ test("ten different days unlock one reward and a eleventh visit is blocked", () 
 
 test("redemption QR is single use, expires, and starts the next cycle at 0", () => {
   const cycle = newCycle({ id: "cycle-1", customerId: customer.id, campaign: DEFAULT_CAMPAIGN, cycleNumber: 1 });
-  cycle.visitCount = 10;
+  cycle.visitCount = 5;
   cycle.status = "completed";
   const reward: RewardRecord = {
     id: cycle.id,
@@ -200,7 +201,7 @@ test("redemption QR is single use, expires, and starts the next cycle at 0", () 
   assert.equal(redeemed.nextCycle.visitCount, 0);
   assert.equal(redeemed.nextCycle.cycleNumber, 2);
   assert.equal(redeemed.cycle.status, "redeemed");
-  assert.equal(cycle.requiredVisits, 10);
+  assert.equal(cycle.requiredVisits, 5);
 
   const duplicate = planRedeem({
     now: new Date("2026-11-14T05:02:00.000Z"),
@@ -234,7 +235,7 @@ test("a changed campaign does not rewrite the current cycle", () => {
   const updated = planCampaignUpdate(DEFAULT_CAMPAIGN, { requiredVisits: 3, minimumBillAmount: 500, rewardName: "Free Juice" });
   assert.equal(updated.ok, true);
   if (!updated.ok) return;
-  assert.equal(cycle.requiredVisits, 10);
+  assert.equal(cycle.requiredVisits, 5);
   assert.equal(cycle.minimumBillAmount, 200);
   assert.equal(cycle.rewardSnapshot.rewardName, "Free Chicken Snack");
   const next = newCycle({ id: "cycle-2", customerId: customer.id, campaign: updated.campaign, cycleNumber: 2 });
@@ -270,6 +271,21 @@ test("google review and instagram follow only on the first cycle", () => {
   assert.equal(firstCyclePrompt(2, 4), null);
   assert.equal(firstCyclePrompt(3, 2), null);
   assert.equal(firstCyclePrompt(3, 4), null);
+});
+
+test("date of birth accepts a real past date", () => {
+  const now = new Date("2026-12-03T06:00:00.000Z");
+  const ok = parseDateOfBirth("1998-03-15", now);
+  assert.equal(ok.ok, true);
+  if (ok.ok) {
+    assert.equal(ok.date, "1998-03-15");
+    assert.equal(formatDateOfBirth(ok.date), "15 Mar 1998");
+  }
+  assert.equal(parseDateOfBirth("2026-12-03", now).ok, true);
+  assert.equal(parseDateOfBirth("2024-02-31", now).ok, false);
+  assert.equal(parseDateOfBirth("2026-12-04", now).ok, false);
+  assert.equal(parseDateOfBirth("1919-01-01", now).ok, false);
+  assert.equal(parseDateOfBirth("", now).ok, false);
 });
 
 test("analytics count visit buckets without dropping redeemed history", () => {

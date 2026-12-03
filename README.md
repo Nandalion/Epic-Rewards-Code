@@ -39,4 +39,3 @@ Run `npm test` for the visit, reward, redemption, and campaign rules. Phone OTP 
 - Set `FIREBASE_SERVICE_ACCOUNT_KEY` on the server. Do not commit `app/service-account.json`.
 - Give staff the `admin` or `staff` custom claim with `node scripts/set-admin-role.mjs you@example.com`, or set `ADMIN_EMAIL` to the existing admin address.
 - Deploy with `npm run build`, then set the same environment variables on the host and publish `firestore.rules` in the Firebase console.
-"# Epic-Rewards-Code" 

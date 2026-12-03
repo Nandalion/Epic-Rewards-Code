@@ -4,11 +4,18 @@ import { registerCustomer } from "@/lib/loyalty-store";
 
 export async function POST(request: Request) {
   try {
-    const { name, phone, consent } = await request.json();
-    if (consent !== true) {
+    const body = await request.json().catch(() => null);
+    const name = body?.name;
+    const phone = body?.phone;
+    const dateOfBirth = body?.dateOfBirth;
+    if (!body || body.consent !== true) {
       return NextResponse.json({ success: false, error: "Invalid registration details." }, { status: 400 });
     }
-    const created = await registerCustomer({ name: String(name || ""), phone: String(phone || "") });
+    const created = await registerCustomer({
+      name: String(name || ""),
+      phone: String(phone || ""),
+      dateOfBirth: String(dateOfBirth || ""),
+    });
     return NextResponse.json({ success: true, ...created });
   } catch (error) {
     return apiError(error);

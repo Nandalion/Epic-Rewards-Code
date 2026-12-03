@@ -3,12 +3,12 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "EPIC Snacks | Customer Rewards",
-  description: "EPIC Snacks fried chicken rewards. Ten visits, one free chicken snack.",
+  description: "EPIC Snacks fried chicken rewards. Collect visits for one free chicken snack.",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
-  initialScale:1,
+  initialScale: 1,
   themeColor: "#a20000",
 };
 
