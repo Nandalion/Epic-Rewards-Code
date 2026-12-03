@@ -39,6 +39,7 @@ export type Progress = {
   cycleNumber?: number;
   rewardsSent?: number;
   dateOfBirth?: string;
+  hasFcmToken?: boolean;
   visits?: VisitRow[];
   rewards?: RewardRow[];
 };

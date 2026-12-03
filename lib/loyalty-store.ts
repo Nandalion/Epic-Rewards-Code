@@ -513,6 +513,22 @@ export async function redeemReward(input: { token: string; staffUid: string; now
   return result;
 }
 
+export async function saveCustomerFcmToken(input: { customerCode: string; phone: string; fcmToken: string }) {
+  const fcmToken = cleanFcmToken(input.fcmToken);
+  if (!fcmToken) throw new LoyaltyError(400, "Allow notifications to save this device.");
+  const phone = normalizePhone(input.phone);
+  const customerCode = input.customerCode.trim();
+  if (!customerCode || !/^[6-9]\d{9}$/.test(phone)) {
+    throw new LoyaltyError(400, "Enter the customer ID and the mobile number on this membership.");
+  }
+  const customer = await findCustomer({ customerCode, phone });
+  await adminDb.collection("customers").doc(customer.id).set(
+    { fcmToken, updatedAt: FieldValue.serverTimestamp() },
+    { merge: true }
+  );
+  return { customerCode: customer.customerCode };
+}
+
 export async function customerProgress(input: { customerCode: string; phone: string }) {
   const phone = normalizePhone(input.phone);
   const customerCode = input.customerCode.trim();
@@ -545,6 +561,7 @@ export async function customerProgress(input: { customerCode: string; phone: str
     rewardAvailable: Boolean(available),
     cycleNumber: active?.cycleNumber || 1,
     rewardsSent: rewardsSnap.docs.filter((doc) => doc.data().status === "redeemed").length,
+    hasFcmToken: cleanFcmToken(text((await adminDb.collection("customers").doc(customer.id).get()).data()?.fcmToken)).length > 0,
     visits: visits.map((visit) => ({
       visitDate: text(visit.visitDate),
       billAmount: Number(visit.billAmount) || 0,

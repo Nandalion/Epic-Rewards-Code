@@ -32,6 +32,7 @@ export default function Home() {
   const [rewardQrNote, setRewardQrNote] = useState("");
   const [cardReady, setCardReady] = useState(false);
   const refreshingRef = useRef(false);
+  const fcmPromptedRef = useRef(false);
 
   const refreshProgress = useCallback(async () => {
     if (!customerCode || !registeredPhone || refreshingRef.current) return;
@@ -65,10 +66,22 @@ export default function Home() {
         cycleNumber: Number(result.cycleNumber) || 1,
         rewardsSent: Number(result.rewardsSent) || 0,
         dateOfBirth: String(result.dateOfBirth || ""),
+        hasFcmToken: Boolean(result.hasFcmToken),
         visits: Array.isArray(result.visits) ? result.visits : [],
         rewards: Array.isArray(result.rewards) ? result.rewards : [],
       });
       setProgressError("");
+      if (!result.hasFcmToken && !fcmPromptedRef.current) {
+        fcmPromptedRef.current = true;
+        const fcmToken = await requestNotificationToken();
+        if (fcmToken) {
+          await fetch("/api/customer/fcm", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ customerCode, phone: registeredPhone, fcmToken }),
+          });
+        }
+      }
     } catch (err) {
       setProgress(null);
       setProgressError(err instanceof Error ? err.message : "Pull down to try again.");
@@ -192,6 +205,7 @@ I joined EPIC Snacks Rewards!`;
     setBusy(true);
 
     try {
+      fcmPromptedRef.current = true;
       const fcmToken = await requestNotificationToken();
       const response = await fetch("/api/register", {
         method: "POST",
