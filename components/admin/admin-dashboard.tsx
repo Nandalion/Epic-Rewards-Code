@@ -14,6 +14,7 @@ type AdminDashboardProps = {
   billAmount: string;
   rewardText: string;
   busy: boolean;
+  lookingUp: boolean;
   onToggleScanner: () => void;
   onLookup: (raw: string) => void;
   onBillNumberChange: (value: string) => void;
@@ -37,6 +38,7 @@ export function AdminDashboard({
   billAmount,
   rewardText,
   busy,
+  lookingUp,
   onToggleScanner,
   onLookup,
   onBillNumberChange,
@@ -73,6 +75,7 @@ export function AdminDashboard({
         billNumber={billNumber}
         billAmount={billAmount}
         busy={busy}
+        lookingUp={lookingUp}
         onToggleScanner={onToggleScanner}
         onLookup={onLookup}
         onBillNumberChange={onBillNumberChange}
@@ -112,6 +115,7 @@ function PurchaseRecorder({
   billNumber,
   billAmount,
   busy,
+  lookingUp,
   onToggleScanner,
   onLookup,
   onBillNumberChange,
@@ -128,6 +132,7 @@ function PurchaseRecorder({
   | "billNumber"
   | "billAmount"
   | "busy"
+  | "lookingUp"
   | "onToggleScanner"
   | "onLookup"
   | "onBillNumberChange"
@@ -161,18 +166,28 @@ function PurchaseRecorder({
       <div className="mt-4 flex flex-wrap gap-2">
         <input
           id="manual-qr"
-                  placeholder="Customer ID, QR, or mobile number"
-          className="min-w-0 flex-1 rounded-xl border border-line bg-white p-3 text-sm text-ink"
+          placeholder="Customer ID, QR, or mobile number"
+          disabled={lookingUp}
+          className="min-w-0 flex-1 rounded-xl border border-line bg-white p-3 text-sm text-ink disabled:opacity-60"
         />
         <button
           type="button"
+          disabled={lookingUp}
+          aria-busy={lookingUp}
           onClick={() => {
             const element = document.getElementById("manual-qr") as HTMLInputElement | null;
             if (element) onLookup(element.value);
           }}
-          className="rounded-xl border-2 border-brand bg-white px-4 py-3 text-sm font-semibold text-brand transition hover:bg-cream"
+          className="inline-flex min-w-36 items-center justify-center gap-2 rounded-xl border-2 border-brand bg-white px-4 py-3 text-sm font-semibold text-brand transition hover:bg-cream disabled:cursor-wait disabled:opacity-70"
         >
-          Find customer
+          {lookingUp ? (
+            <>
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+              Finding…
+            </>
+          ) : (
+            "Find customer"
+          )}
         </button>
       </div>
 

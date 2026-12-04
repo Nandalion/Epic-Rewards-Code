@@ -36,8 +36,10 @@ export default function AdminPage() {
     "Congratulations! You have completed 5 qualifying purchases at EPIC Snacks. Enjoy your FREE reward!"
   );
   const [busy, setBusy] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
   const [notice, setNotice] = useState("");
   const scannerRef = useRef<any>(null);
+  const lookupRequest = useRef(0);
 
   useEffect(() => {
     if (!auth) {
@@ -135,11 +137,15 @@ export default function AdminPage() {
       return;
     }
 
+    const requestId = lookupRequest.current + 1;
+    lookupRequest.current = requestId;
+    setLookingUp(true);
     setScanError("");
     setNotice("");
 
     try {
       const result = await staffFetch(`/api/loyalty/lookup?${params}`);
+      if (lookupRequest.current !== requestId) return;
       setSelected({
         id: result.customer.customerCode,
         name: result.customer.name,
@@ -153,7 +159,11 @@ export default function AdminPage() {
       setBillNumber("");
       setBillAmount("");
     } catch (error) {
-      setScanError(error instanceof Error ? error.message : "Could not find this customer.");
+      if (lookupRequest.current === requestId) {
+        setScanError(error instanceof Error ? error.message : "Could not find this customer.");
+      }
+    } finally {
+      if (lookupRequest.current === requestId) setLookingUp(false);
     }
   }
 
@@ -405,6 +415,7 @@ export default function AdminPage() {
             billAmount={billAmount}
             rewardText={rewardText}
             busy={busy}
+            lookingUp={lookingUp}
             onToggleScanner={() => {
               setScannerOn((value) => !value);
               setSelected(null);
