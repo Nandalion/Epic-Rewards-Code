@@ -116,16 +116,22 @@ export default function AdminPage() {
       return;
     }
 
-    const customerCode = value.toUpperCase();
-    const phone = value.replace(/\D/g, "");
-    const params = /^ES\d{4,}$/.test(customerCode)
+    const compact = value.replace(/\s+/g, "").toUpperCase();
+    const customerCode = compact.match(/ES\d{4,}/)?.[0] || "";
+    const digits = value.replace(/\D/g, "");
+    const phone =
+      digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits.length > 10 ? digits.slice(-10) : digits;
+    const shortId = !customerCode && /^\d{1,6}$/.test(digits) ? `ES${digits.padStart(4, "0")}` : "";
+    const params = customerCode
       ? `customerCode=${customerCode}`
-      : /^[6-9]\d{9}$/.test(phone)
+      : /^[6-9]\d{9}$/.test(phone) && digits.length >= 10
         ? `phone=${phone}`
-        : "";
+        : shortId
+          ? `customerCode=${shortId}`
+          : "";
 
     if (!params) {
-      setScanError("Scan a membership QR (ES0001), a mobile number, or a reward QR.");
+      setScanError("Enter a customer ID (ES0001), scan the membership QR, or enter a mobile number.");
       return;
     }
 
@@ -147,7 +153,6 @@ export default function AdminPage() {
       setBillNumber("");
       setBillAmount("");
     } catch (error) {
-      console.error("Customer lookup error:", error);
       setScanError(error instanceof Error ? error.message : "Could not find this customer.");
     }
   }

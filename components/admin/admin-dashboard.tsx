@@ -141,7 +141,7 @@ function PurchaseRecorder({
         <div>
           <h2 className="text-xl font-bold">Record customer purchase</h2>
           <p className="mt-1 text-sm text-muted">
-            Scan the membership QR or enter a mobile number. One paid bill of at least ₹200 counts per calendar day.
+            Find the customer by ID, membership QR, or mobile number. One paid bill of at least ₹200 counts per calendar day.
           </p>
         </div>
 
@@ -161,7 +161,7 @@ function PurchaseRecorder({
       <div className="mt-4 flex flex-wrap gap-2">
         <input
           id="manual-qr"
-                  placeholder="Membership QR ES0001 or 10-digit mobile"
+                  placeholder="Customer ID, QR, or mobile number"
           className="min-w-0 flex-1 rounded-xl border border-line bg-white p-3 text-sm text-ink"
         />
         <button

@@ -144,10 +144,15 @@ async function findCustomer(input: { customerCode?: string; phone?: string }) {
   }
 
   if (!/^[6-9]\d{9}$/.test(phone)) throw new LoyaltyError(400, "Enter a valid mobile number.");
-  const snap = await adminDb.collection("customers").where("phone", "==", phone).limit(2).get();
-  if (snap.empty) throw new LoyaltyError(404, "Customer not found.");
-  if (snap.size > 1) throw new LoyaltyError(409, "More than one customer uses this mobile number.");
-  return asCustomer(snap.docs[0].id, snap.docs[0].data());
+  const [byPhone, byMobile] = await Promise.all([
+    adminDb.collection("customers").where("phone", "==", phone).limit(5).get(),
+    adminDb.collection("customers").where("mobile", "==", phone).limit(5).get(),
+  ]);
+  const matches = new Map([...byPhone.docs, ...byMobile.docs].map((doc) => [doc.id, doc]));
+  if (matches.size === 0) throw new LoyaltyError(404, "Customer not found.");
+  if (matches.size > 1) throw new LoyaltyError(409, "More than one customer uses this mobile number.");
+  const match = [...matches.values()][0];
+  return asCustomer(match.id, match.data());
 }
 
 function cleanFcmToken(value?: string) {
@@ -529,13 +534,25 @@ export async function saveCustomerFcmToken(input: { customerCode: string; phone:
   return { customerCode: customer.customerCode };
 }
 
+export async function staffCustomerLookup(input: { customerCode?: string; phone?: string }) {
+  const customerCode = input.customerCode?.trim().toUpperCase() || "";
+  const phone = input.phone ? normalizePhone(input.phone) : "";
+  if (!customerCode && !/^[6-9]\d{9}$/.test(phone)) {
+    throw new LoyaltyError(400, "Scan a membership QR, enter a customer ID, or enter a mobile number.");
+  }
+  return progressForCustomer(await findCustomer({ customerCode, phone }));
+}
+
 export async function customerProgress(input: { customerCode: string; phone: string }) {
   const phone = normalizePhone(input.phone);
   const customerCode = input.customerCode.trim();
   if (!customerCode || !/^[6-9]\d{9}$/.test(phone)) {
     throw new LoyaltyError(400, "Enter the customer ID and the mobile number on this membership.");
   }
-  const customer = await findCustomer({ customerCode, phone });
+  return progressForCustomer(await findCustomer({ customerCode, phone }));
+}
+
+async function progressForCustomer(customer: CustomerRecord) {
   const [cyclesSnap, visitsSnap, rewardsSnap] = await Promise.all([
     adminDb.collection("loyaltyCycles").where("customerId", "==", customer.id).get(),
     adminDb.collection("loyaltyVisits").where("customerId", "==", customer.id).get(),
