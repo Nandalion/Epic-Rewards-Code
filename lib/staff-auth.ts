@@ -14,7 +14,7 @@ export async function requireStaff(request: Request) {
     if (!isStaffAccount({ email: decoded.email, role: decoded.role }, adminEmail)) {
       throw new LoyaltyError(403, "This account cannot verify visits or redeem rewards.");
     }
-    return decoded;
+    return { ...decoded, uid: decoded.sub || "" };
   } catch (error) {
     if (error instanceof LoyaltyError) throw error;
     const detail = error instanceof Error ? error.message : "";
