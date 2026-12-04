@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { getAuth } from "firebase-admin/auth";
 import { apiError } from "@/lib/api-error";
+import { adminProjectId } from "@/lib/firebase-admin";
+import { verifyFirebaseIdToken } from "@/lib/firebase-id-token";
 import { normalizePhone } from "@/lib/loyalty-engine";
 import { linkCustomerAuth } from "@/lib/loyalty-store";
 
@@ -11,7 +12,7 @@ export async function POST(request: Request) {
     if (!token) {
       return NextResponse.json({ success: false, error: "Sign in with the OTP first." }, { status: 401 });
     }
-    const decoded = await getAuth().verifyIdToken(token);
+    const decoded = await verifyFirebaseIdToken(token, adminProjectId);
     const phone = normalizePhone(decoded.phone_number || "");
     if (!/^[6-9]\d{9}$/.test(phone)) {
       return NextResponse.json({ success: false, error: "Use an Indian mobile number." }, { status: 400 });
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
     const linked = await linkCustomerAuth({
       name: body.name,
       phone,
-      authUid: decoded.uid,
+      authUid: decoded.sub || "",
     });
     return NextResponse.json({ success: true, ...linked });
   } catch (error) {

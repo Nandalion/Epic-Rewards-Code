@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api-error";
-import { adminOverview } from "@/lib/loyalty-store";
-import { requireStaff } from "@/lib/staff-auth";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
+    const { requireStaff } = await import("@/lib/staff-auth");
+    const { adminOverview } = await import("@/lib/loyalty-store");
     await requireStaff(request);
     const search = new URL(request.url).searchParams.get("search") || "";
     const result = await adminOverview(search);

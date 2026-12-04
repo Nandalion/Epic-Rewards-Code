@@ -9,6 +9,8 @@ if (!serviceAccountJson) {
 
 const serviceAccount = JSON.parse(serviceAccountJson);
 
+export const adminProjectId = String(serviceAccount.project_id || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "");
+
 export const adminApp =
   getApps()[0] ??
   initializeApp({

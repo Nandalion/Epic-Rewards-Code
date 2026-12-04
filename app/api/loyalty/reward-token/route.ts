@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { getAuth } from "firebase-admin/auth";
 import { apiError } from "@/lib/api-error";
+import { adminProjectId } from "@/lib/firebase-admin";
+import { verifyFirebaseIdToken } from "@/lib/firebase-id-token";
 import { issueRewardToken } from "@/lib/loyalty-store";
 
 export async function POST(request: Request) {
@@ -10,8 +11,8 @@ export async function POST(request: Request) {
     const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
     let authUid: string | null = null;
     if (bearer) {
-      const decoded = await getAuth().verifyIdToken(bearer);
-      authUid = decoded.uid;
+      const decoded = await verifyFirebaseIdToken(bearer, adminProjectId);
+      authUid = decoded.sub || null;
     }
     const result = await issueRewardToken({
       customerCode: String(body.customerCode || ""),

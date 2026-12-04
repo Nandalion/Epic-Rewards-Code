@@ -58,7 +58,6 @@ export default function AdminPage() {
       setCampaign(result.campaign);
       setAnalytics(result.analytics);
     } catch (error) {
-      console.error("Load customers error:", error);
       setScanError(error instanceof Error ? error.message : "Could not load customers.");
     }
   }

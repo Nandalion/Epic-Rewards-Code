@@ -6,5 +6,7 @@ export function apiError(error: unknown) {
     return NextResponse.json({ success: false, error: error.message }, { status: error.status });
   }
   console.error(error);
-  return NextResponse.json({ success: false, error: "Something went wrong." }, { status: 500 });
+  const message = error instanceof Error ? error.message : "Something went wrong.";
+  const safe = /private key|service_account/i.test(message) ? "Server configuration error." : message.slice(0, 300);
+  return NextResponse.json({ success: false, error: safe }, { status: 500 });
 }
