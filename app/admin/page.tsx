@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import {
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
   User,
@@ -38,6 +39,8 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
   const [notice, setNotice] = useState("");
+  const [resetNotice, setResetNotice] = useState("");
+  const [resetting, setResetting] = useState(false);
   const scannerRef = useRef<any>(null);
   const lookupRequest = useRef(0);
 
@@ -269,51 +272,25 @@ export default function AdminPage() {
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setScanError("");
+    setResetNotice("");
 
     if (!auth) {
       setScanError("Firebase Authentication is not configured.");
       return;
     }
 
-    const expectedUsername = "adminepicsnacks@gmail.com";
-
-    const configuredEmail = (
-      process.env.NEXT_PUBLIC_ADMIN_EMAIL || "adminepicsnacks@gmail.com"
-    )
-      .trim()
-      .toLowerCase();
+    const expectedUsername = "nandalok.r@gmail.com";
 
     if (username.trim().toLowerCase() !== expectedUsername) {
-      setScanError("Enter the correct admin email: adminepicSnacks@gmail.com");
-      return;
-    }
-
-    if (configuredEmail !== expectedUsername) {
-      setScanError("Admin email configuration does not match.");
-      return;
-    }
-
-    if (!configuredEmail) {
-      setScanError(
-        "Admin email is missing. Add NEXT_PUBLIC_ADMIN_EMAIL to .env.local and restart the app."
-      );
+      setScanError("Enter the admin email: nandalok.r@gmail.com");
       return;
     }
 
     try {
-      const credential = await signInWithEmailAndPassword(
-        auth,
-        configuredEmail,
-        password
-      );
-
-      const token = await credential.user.getIdTokenResult(true);
-
-      console.log("ADMIN CLAIMS:", token.claims);
+      await signInWithEmailAndPassword(auth, expectedUsername, password);
       setPassword("");
       setScanError("");
     } catch (error: any) {
-      console.error("Firebase Auth Error:", error);
       const errorCode = error?.code;
 
       switch (errorCode) {
@@ -321,7 +298,7 @@ export default function AdminPage() {
         case "auth/wrong-password":
         case "auth/user-not-found":
           setScanError(
-            "Firebase rejected the email or password. Check the email in .env.local and reset the password in Firebase Authentication if needed."
+            "The email or password was not accepted. Use Forgot password if you need a reset email."
           );
           break;
         case "auth/invalid-email":
@@ -353,6 +330,32 @@ export default function AdminPage() {
     }
   }
 
+  async function forgotPassword() {
+    setScanError("");
+    setResetNotice("");
+    if (!auth) {
+      setScanError("Firebase Authentication is not configured.");
+      return;
+    }
+    const email = "nandalok.r@gmail.com";
+    setResetting(true);
+    try {
+      await sendPasswordResetEmail(auth, email);
+      setResetNotice("Password reset email sent to nandalok.r@gmail.com. Open it and choose a new password.");
+    } catch (error: any) {
+      const errorCode = error?.code;
+      if (errorCode === "auth/too-many-requests") {
+        setScanError("Too many reset emails. Wait a while and try again.");
+      } else if (errorCode === "auth/network-request-failed") {
+        setScanError("Network error while contacting Firebase. Check your internet connection.");
+      } else {
+        setScanError("Could not send the reset email. Try again in a moment.");
+      }
+    } finally {
+      setResetting(false);
+    }
+  }
+
   if (!ready) {
     return <main className="bg-brand p-8 text-white">Loading…</main>;
   }
@@ -369,9 +372,12 @@ export default function AdminPage() {
           username={username}
           password={password}
           error={scanError}
+          notice={resetNotice}
+          resetting={resetting}
           onUsernameChange={setUsername}
           onPasswordChange={setPassword}
           onSubmit={login}
+          onForgotPassword={() => void forgotPassword()}
         />
       ) : (
         <>

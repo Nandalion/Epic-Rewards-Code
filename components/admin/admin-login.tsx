@@ -7,18 +7,24 @@ type AdminLoginProps = {
   username: string;
   password: string;
   error: string;
+  notice: string;
+  resetting: boolean;
   onUsernameChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onForgotPassword: () => void;
 };
 
 export function AdminLogin({
   username,
   password,
   error,
+  notice,
+  resetting,
   onUsernameChange,
   onPasswordChange,
   onSubmit,
+  onForgotPassword,
 }: AdminLoginProps) {
   return (
     <form
@@ -52,6 +58,18 @@ export function AdminLogin({
           {error}
         </p>
       )}
+      {notice && (
+        <p className="rounded-xl bg-gold p-3 text-sm font-medium text-ink">{notice}</p>
+      )}
+
+      <button
+        type="button"
+        onClick={onForgotPassword}
+        disabled={!firebaseConfigured || resetting}
+        className="text-sm font-semibold text-brand underline disabled:cursor-wait disabled:opacity-70"
+      >
+        {resetting ? "Sending reset email…" : "Forgot password?"}
+      </button>
 
       <button
         type="submit"
