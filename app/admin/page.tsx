@@ -279,10 +279,10 @@ export default function AdminPage() {
       return;
     }
 
-    const expectedUsername = "nandalok.r@gmail.com";
+    const expectedUsername = "adminepicsnacks@gmail.com";
 
     if (username.trim().toLowerCase() !== expectedUsername) {
-      setScanError("Enter the admin email: nandalok.r@gmail.com");
+      setScanError("Enter the admin email: adminepicsnacks@gmail.com");
       return;
     }
 
@@ -337,11 +337,11 @@ export default function AdminPage() {
       setScanError("Firebase Authentication is not configured.");
       return;
     }
-    const email = "nandalok.r@gmail.com";
+    const email = "adminepicsnacks@gmail.com";
     setResetting(true);
     try {
       await sendPasswordResetEmail(auth, email);
-      setResetNotice("Password reset email sent to nandalok.r@gmail.com. Open it and choose a new password.");
+      setResetNotice("Password reset email sent to adminepicsnacks@gmail.com. Open it and choose a new password.");
     } catch (error: any) {
       const errorCode = error?.code;
       if (errorCode === "auth/too-many-requests") {
