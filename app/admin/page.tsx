@@ -439,6 +439,19 @@ export default function AdminPage() {
               setNotice("Scan the customer's redemption QR in Reward redemption.")
             }
             onCreatePin={(customer) => void createCustomerPin(customer)}
+            onSelectCustomer={(customer) => {
+              setSelected(customer);
+              setPurchaseVerified(false);
+              setBillNumber("");
+              setBillAmount("");
+              setScanError("");
+              setNotice("");
+              const code = customer.customerCode;
+              if (!code) return;
+              requestAnimationFrame(() => {
+                document.getElementById(`customer-${code}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              });
+            }}
           />
           <RedemptionPanel busy={busy} onRedeem={(token) => void redeemReward(token)} />
           <CampaignPanel campaign={campaign} busy={busy} onSave={(next) => void saveCampaign(next)} />

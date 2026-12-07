@@ -25,6 +25,7 @@ type AdminDashboardProps = {
   onOpenReward: (customer: Customer) => void;
   onMarkRewardSent: (customer: Customer) => void;
   onCreatePin: (customer: Customer) => void;
+  onSelectCustomer: (customer: Customer) => void;
 };
 
 export function AdminDashboard({
@@ -49,6 +50,7 @@ export function AdminDashboard({
   onOpenReward,
   onMarkRewardSent,
   onCreatePin,
+  onSelectCustomer,
 }: AdminDashboardProps) {
   const unlockedCount = customers.filter(
     (customer) => customer.rewardStatus === "unlocked"
@@ -88,10 +90,19 @@ export function AdminDashboard({
         customers={customers}
         rewardText={rewardText}
         busy={busy}
+        selected={selected}
+        billNumber={billNumber}
+        billAmount={billAmount}
+        purchaseVerified={purchaseVerified}
         onRewardTextChange={onRewardTextChange}
         onOpenReward={onOpenReward}
         onMarkRewardSent={onMarkRewardSent}
         onCreatePin={onCreatePin}
+        onSelectCustomer={onSelectCustomer}
+        onBillNumberChange={onBillNumberChange}
+        onBillAmountChange={onBillAmountChange}
+        onPurchaseVerifiedChange={onPurchaseVerifiedChange}
+        onRecordPurchase={onRecordPurchase}
       />
     </>
   );
@@ -253,6 +264,41 @@ function SelectedCustomer({
 
       <PurchaseMeter count={customer.visitCount || 0} required={customer.requiredVisits || 10} barClass="h-3" className="my-3" />
 
+      <PurchaseFields
+        billNumber={billNumber}
+        billAmount={billAmount}
+        purchaseVerified={purchaseVerified}
+        busy={busy}
+        onBillNumberChange={onBillNumberChange}
+        onBillAmountChange={onBillAmountChange}
+        onPurchaseVerifiedChange={onPurchaseVerifiedChange}
+        onRecordPurchase={onRecordPurchase}
+      />
+    </div>
+  );
+}
+
+function PurchaseFields({
+  billNumber,
+  billAmount,
+  purchaseVerified,
+  busy,
+  onBillNumberChange,
+  onBillAmountChange,
+  onPurchaseVerifiedChange,
+  onRecordPurchase,
+}: {
+  billNumber: string;
+  billAmount: string;
+  purchaseVerified: boolean;
+  busy: boolean;
+  onBillNumberChange: (value: string) => void;
+  onBillAmountChange: (value: string) => void;
+  onPurchaseVerifiedChange: (value: boolean) => void;
+  onRecordPurchase: () => void;
+}) {
+  return (
+    <div>
       <label className="mb-3 block text-sm font-medium">
         Unique bill number
         <input
@@ -300,19 +346,37 @@ function CustomerProgress({
   customers,
   rewardText,
   busy,
+  selected,
+  billNumber,
+  billAmount,
+  purchaseVerified,
   onRewardTextChange,
   onOpenReward,
   onMarkRewardSent,
   onCreatePin,
+  onSelectCustomer,
+  onBillNumberChange,
+  onBillAmountChange,
+  onPurchaseVerifiedChange,
+  onRecordPurchase,
 }: Pick<
   AdminDashboardProps,
   | "customers"
   | "rewardText"
   | "busy"
+  | "selected"
+  | "billNumber"
+  | "billAmount"
+  | "purchaseVerified"
   | "onRewardTextChange"
   | "onOpenReward"
   | "onMarkRewardSent"
   | "onCreatePin"
+  | "onSelectCustomer"
+  | "onBillNumberChange"
+  | "onBillAmountChange"
+  | "onPurchaseVerifiedChange"
+  | "onRecordPurchase"
 >) {
   return (
     <section className="mt-7">
@@ -326,12 +390,21 @@ function CustomerProgress({
           <CustomerCard
             key={customer.id}
             customer={customer}
+            selected={Boolean(customer.customerCode) && selected?.customerCode === customer.customerCode}
             rewardText={rewardText}
             busy={busy}
+            billNumber={billNumber}
+            billAmount={billAmount}
+            purchaseVerified={purchaseVerified}
             onRewardTextChange={onRewardTextChange}
             onOpenReward={onOpenReward}
             onMarkRewardSent={onMarkRewardSent}
             onCreatePin={onCreatePin}
+            onSelect={() => onSelectCustomer(customer)}
+            onBillNumberChange={onBillNumberChange}
+            onBillAmountChange={onBillAmountChange}
+            onPurchaseVerifiedChange={onPurchaseVerifiedChange}
+            onRecordPurchase={onRecordPurchase}
           />
         ))}
 
@@ -347,25 +420,46 @@ function CustomerProgress({
 
 function CustomerCard({
   customer,
+  selected,
   rewardText,
   busy,
+  billNumber,
+  billAmount,
+  purchaseVerified,
   onRewardTextChange,
   onOpenReward,
   onMarkRewardSent,
   onCreatePin,
+  onSelect,
+  onBillNumberChange,
+  onBillAmountChange,
+  onPurchaseVerifiedChange,
+  onRecordPurchase,
 }: {
   customer: Customer;
+  selected: boolean;
   rewardText: string;
   busy: boolean;
+  billNumber: string;
+  billAmount: string;
+  purchaseVerified: boolean;
   onRewardTextChange: (value: string) => void;
   onOpenReward: (customer: Customer) => void;
   onMarkRewardSent: (customer: Customer) => void;
   onCreatePin: (customer: Customer) => void;
+  onSelect: () => void;
+  onBillNumberChange: (value: string) => void;
+  onBillAmountChange: (value: string) => void;
+  onPurchaseVerifiedChange: (value: boolean) => void;
+  onRecordPurchase: () => void;
 }) {
   const unlocked = customer.rewardStatus === "unlocked";
 
   return (
-    <article className="rounded-2xl border border-line bg-white p-5 shadow-sm">
+    <article
+      id={customer.customerCode ? `customer-${customer.customerCode}` : undefined}
+      className={`rounded-2xl border bg-white p-5 shadow-sm ${selected ? "border-brand" : "border-line"}`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-bold">{customer.name}</h3>
@@ -391,16 +485,45 @@ function CustomerCard({
           )}
         </div>
 
-        <span
-          className={`rounded-full px-3 py-1 text-xs font-bold ${
-            unlocked ? "bg-gold text-ink" : "bg-cream text-muted"
-          }`}
-        >
-          {unlocked ? "Reward unlocked" : `${customer.visitCount || 0}/${customer.requiredVisits || 10} purchases`}
-        </span>
+        <div className="flex flex-col items-end gap-2">
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-bold ${
+              unlocked ? "bg-gold text-ink" : "bg-cream text-muted"
+            }`}
+          >
+            {unlocked ? "Reward unlocked" : `${customer.visitCount || 0}/${customer.requiredVisits || 10} purchases`}
+          </span>
+          {customer.customerCode && (
+            <button
+              type="button"
+              onClick={onSelect}
+              className={`rounded-full px-4 py-2 text-sm font-semibold transition active:scale-[0.98] ${
+                selected ? "bg-brand text-white" : "border-2 border-brand bg-white text-brand hover:bg-cream"
+              }`}
+            >
+              {selected ? "Selected" : "Select"}
+            </button>
+          )}
+        </div>
       </div>
 
       <PurchaseMeter count={customer.visitCount || 0} required={customer.requiredVisits || 10} barClass="h-2" className="mt-3" />
+
+      {selected && (
+        <div className="mt-4 rounded-2xl bg-cream p-4">
+          <p className="mb-3 text-sm font-semibold text-ink">Enter this purchase</p>
+          <PurchaseFields
+            billNumber={billNumber}
+            billAmount={billAmount}
+            purchaseVerified={purchaseVerified}
+            busy={busy}
+            onBillNumberChange={onBillNumberChange}
+            onBillAmountChange={onBillAmountChange}
+            onPurchaseVerifiedChange={onPurchaseVerifiedChange}
+            onRecordPurchase={onRecordPurchase}
+          />
+        </div>
+      )}
 
       {unlocked && (
         <div className="mt-4 space-y-2">
